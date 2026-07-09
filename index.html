@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>用 AI 做竞品调研 — 方法与实践</title>
+  <style>
+    :root { --bg: #faf9f6; --card: #fff; --ink: #2d2d2d; --muted: #6b7280; --line: #e5e7eb; --blue: #3b82f6; --green: #10b981; --amber: #f59e0b; --purple: #8b5cf6; --red: #ef4444; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--ink); line-height: 1.6; padding: 40px 20px 80px; max-width: 780px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 48px; }
+    header h1 { font-size: 28px; font-weight: 900; margin-bottom: 8px; }
+    header p { color: var(--muted); font-size: 15px; }
+    h2 { font-size: 20px; font-weight: 900; margin: 40px 0 16px; padding-bottom: 8px; border-bottom: 2px solid var(--line); }
+    h3 { font-size: 16px; font-weight: 800; margin: 24px 0 10px; }
+    .card { background: var(--card); border-radius: 12px; border: 1px solid var(--line); padding: 24px; margin-bottom: 20px; }
+    .card p { margin-bottom: 10px; }
+    .card p:last-child { margin-bottom: 0; }
+    .tag { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; margin-right: 6px; }
+    .tag-blue { background: #dbeafe; color: #1d4ed8; }
+    .tag-green { background: #d1fae5; color: #065f46; }
+    .tag-amber { background: #fef3c7; color: #92400e; }
+    .tag-purple { background: #ede9fe; color: #5b21b6; }
+
+    /* Flow diagram */
+    .flow { display: flex; align-items: center; justify-content: center; gap: 0; flex-wrap: wrap; padding: 20px 0; }
+    .flow .step { background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 14px 18px; text-align: center; min-width: 100px; font-weight: 800; font-size: 14px; position: relative; }
+    .flow .step .icon { font-size: 24px; display: block; margin-bottom: 4px; }
+    .flow .step .label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .flow .arrow { font-size: 20px; color: var(--muted); margin: 0 4px; font-weight: 300; }
+    .flow .step.step1 { border-color: var(--blue); }
+    .flow .step.step2 { border-color: var(--purple); }
+    .flow .step.step3 { border-color: var(--green); }
+    .flow .step.step4 { border-color: var(--amber); }
+    .flow .step.step5 { border-color: var(--red); }
+
+    @media (max-width: 640px) {
+      .flow { flex-direction: column; gap: 8px; }
+      .flow .arrow { transform: rotate(90deg); }
+    }
+
+    /* Role diagram */
+    .roles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin: 16px 0; }
+    @media (max-width: 500px) { .roles { grid-template-columns: 1fr; } }
+    .role { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; text-align: center; }
+    .role .icon { font-size: 28px; margin-bottom: 6px; }
+    .role .title { font-weight: 900; font-size: 14px; }
+    .role .desc { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    /* Output table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    thead th { text-align: left; padding: 10px 12px; background: #f3f4f6; font-weight: 800; border-bottom: 2px solid var(--line); }
+    tbody td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    tbody td:first-child { font-weight: 700; white-space: nowrap; }
+
+    /* Comparison */
+    .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+    @media (max-width: 500px) { .compare { grid-template-columns: 1fr; } }
+    .compare .col { border-radius: 10px; padding: 16px; }
+    .compare .bad { background: #fef2f2; border: 1px solid #fecaca; }
+    .compare .good { background: #f0fdf4; border: 1px solid #bbf7d0; }
+    .compare .col h4 { font-size: 14px; font-weight: 900; margin-bottom: 8px; }
+    .compare .col ul { padding-left: 18px; font-size: 13px; }
+    .compare .col li { margin-bottom: 4px; }
+
+    /* Stats */
+    .stats { display: flex; gap: 16px; flex-wrap: wrap; margin: 16px 0; }
+    .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; text-align: center; flex: 1; min-width: 120px; }
+    .stat .num { font-size: 28px; font-weight: 900; }
+    .stat .label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .divider { height: 1px; background: var(--line); margin: 32px 0; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🧠 用 AI 做竞品调研</h1>
+  <p>一套方法，让调研从「收集信息」变成「回答决策问题」</p>
+</header>
+
+<!-- Flow -->
+<h2>调研流程</h2>
+<div class="flow">
+  <div class="step step1"><span class="icon">🎯</span>定锚点<span class="label">定义决策问题</span></div>
+  <div class="arrow">→</div>
+  <div class="step step2"><span class="icon">🏗️</span>搭框架<span class="label">先建骨架再填肉</span></div>
+  <div class="arrow">→</div>
+  <div class="step step3"><span class="icon">🤖</span>AI 采集+拆解<span class="label">按框架自动归类</span></div>
+  <div class="arrow">→</div>
+  <div class="step step4"><span class="icon">✂️</span>去重+压缩<span class="label">合并同类项</span></div>
+  <div class="arrow">→</div>
+  <div class="step step5"><span class="icon">🔁</span>对标翻译<span class="label">竞品→我们的行动</span></div>
+</div>
+
+<!-- 角色 -->
+<h2>AI 扮演的三个角色</h2>
+<div class="roles">
+  <div class="role">
+    <div class="icon">📥</div>
+    <div class="title">信息采集员</div>
+    <div class="desc">从截图、录屏、网页抓取原始素材，逐帧拆解</div>
+  </div>
+  <div class="role">
+    <div class="icon">📊</div>
+    <div class="title">结构化分析师</div>
+    <div class="desc">按框架归类、标注目的、生成时间线</div>
+  </div>
+  <div class="role">
+    <div class="icon">🔁</div>
+    <div class="title">对标翻译器</div>
+    <div class="desc">把竞品做法翻译成可落地的行动建议</div>
+  </div>
+</div>
+
+<!-- 不是 vs 是 -->
+<h2>核心原则</h2>
+<div class="compare">
+  <div class="col bad">
+    <h4>❌ 常见误区</h4>
+    <ul>
+      <li>罗列竞品做了什么</li>
+      <li>信息越多越好</li>
+      <li>一份报告回答所有问题</li>
+      <li>调研完了不知道有什么用</li>
+    </ul>
+  </div>
+  <div class="col good">
+    <h4>✅ 正确做法</h4>
+    <ul>
+      <li>每条发现必须带「可借鉴点」</li>
+      <li>只收集能回答决策问题的信息</li>
+      <li>一份调研只回答一个核心问题</li>
+      <li>锚点先行，回答「这个结论影响什么决策」</li>
+    </ul>
+  </div>
+</div>
+
+<!-- 对标翻译 -->
+<h2>关键一步：对标翻译</h2>
+<div class="card">
+  <p>竞品分析最大的坑是<strong>「竞品做了什么」≠「我们该做什么」</strong>。每条发现必须回答三个问题：</p>
+  <p style="margin-top:12px;"><span class="tag tag-green">1</span> 能直接复用吗？还是需要适配？</p>
+  <p><span class="tag tag-amber">2</span> 如果不可复用，根因是什么？（场景差异 / 用户群差异 / 成本）</p>
+  <p><span class="tag tag-blue">3</span> 如果可以复用，优先级是什么？</p>
+</div>
+
+<div class="card" style="background:#f8fafc; border-left: 3px solid var(--blue);">
+  <p style="font-size:13px; color: var(--muted); margin-bottom: 8px;">举例</p>
+  <p style="font-weight:800;">MakerWorld 的「打印配置是独立内容单元」</p>
+  <p style="font-size:14px;">→ <strong>Zometool 启示</strong>：同一套搭建图纸，创作者可发布多套方案（基础版 200 粒 / 进阶版 500 粒 / 灯光版），每套方案独立评分。提高单一图纸的复用率和创作者产出效率。</p>
+</div>
+
+<!-- 产出 -->
+<div class="divider"></div>
+<h2>实际产出</h2>
+<div class="stats">
+  <div class="stat"><div class="num" style="color:var(--blue);">3</div><div class="label">调研类型</div></div>
+  <div class="stat"><div class="num" style="color:var(--purple);">7</div><div class="label">份报告</div></div>
+  <div class="stat"><div class="num" style="color:var(--green);">2000+</div><div class="label">行结构化输出</div></div>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>类型</th><th>调研对象</th><th>产出</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="tag tag-blue">竞品生态</span></td>
+        <td>MakerWorld</td>
+        <td>平台架构、创作者机制、可复用性判断</td>
+      </tr>
+      <tr>
+        <td><span class="tag tag-purple">运营 SOP</span></td>
+        <td>某教育硬件品牌社群</td>
+        <td>4 份逐日拆解报告，推送节奏、内容配比、导流链路</td>
+      </tr>
+      <tr>
+        <td><span class="tag tag-amber">转化链路</span></td>
+        <td>Zometool 淘宝详情页</td>
+        <td>页面区块分析 + 优化方案</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- 工具链 -->
+<div class="divider"></div>
+<h2>工具链</h2>
+<div class="card">
+  <p><span class="tag tag-blue">采集</span> 截图、录屏、网页内容</p>
+  <p><span class="tag tag-purple">分析</span> Claude（AI 助手）— 拆解、归类、去重、输出</p>
+  <p><span class="tag tag-green">协作</span> 本地 Markdown → 飞书文档同步 → 飞书多维表格汇总</p>
+</div>
+
+</body>
+</html>
